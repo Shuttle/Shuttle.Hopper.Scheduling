@@ -3,7 +3,8 @@
     "Shuttle.Hopper.Scheduling.Server": {
       "commandName": "Project",
       "environmentVariables": {
-        "configurationFolder": "."
+        "CONFIGURATION_FOLDER": ".",
+        "TRANSPORTS_FOLDER": "../../../../transports"
       }
     }
   }

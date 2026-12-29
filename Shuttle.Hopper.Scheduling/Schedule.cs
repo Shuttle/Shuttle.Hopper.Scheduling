@@ -13,7 +13,7 @@ public class Schedule
         Name = Guard.AgainstEmpty(name);
         CronExpression = Guard.AgainstEmpty(cronExpression);
         _cronExpression = new(CronExpression);
-        NextNotification = nextNotification ?? _cronExpression.NextOccurrence();
+        NextNotification = nextNotification ?? GetNextNotification();
         InboxWorkQueueUri = inboxWorkQueueUri;
     }
 
@@ -29,11 +29,17 @@ public class Schedule
 
     public bool ShouldSendNotification => DateTime.UtcNow >= NextNotification;
 
+    private DateTime GetNextNotification()
+    {
+        // The cron expression is evaluated in the local time zone.
+        return DateTime.SpecifyKind(_cronExpression.NextOccurrence(), DateTimeKind.Local).ToUniversalTime();
+    }
+
     public void SetCronExpression(string cronExpression)
     {
         CronExpression = Guard.AgainstEmpty(cronExpression);
         _cronExpression = new(CronExpression);
-        NextNotification = _cronExpression.NextOccurrence();
+        NextNotification = GetNextNotification();
     }
 
     public void SetInboxWorkQueueUri(string? inboxWorkQueueUri)
@@ -48,7 +54,7 @@ public class Schedule
 
     public void SetNextNotification()
     {
-        NextNotification = _cronExpression.NextOccurrence();
+        NextNotification = GetNextNotification();
     }
 
     public class Specification

@@ -2,8 +2,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Shuttle.Hopper.AzureStorageQueues;
+using Shuttle.Hopper.Plugins;
 using Shuttle.Hopper.Scheduling.SqlServer;
+using Shuttle.Hopper.SqlServer.Subscription;
 
 namespace Shuttle.Hopper.Scheduling.Server;
 
@@ -31,7 +32,8 @@ internal class Program
             .ConfigureServices(services =>
             {
                 var configuration = new ConfigurationBuilder()
-                    .AddUserSecrets<Program>()
+                    .AddUserSecrets<Program>(true)
+                    .AddEnvironmentVariables()
                     .AddJsonFile(appsettingsPath)
                     .Build();
 
@@ -53,18 +55,19 @@ internal class Program
                     {
                         configuration.GetSection(HopperOptions.SectionName).Bind(options);
                     })
-                    .AddMessageHandlersFrom(typeof(Program).Assembly)
-                    .UseAzureStorageQueues(builder =>
+                    .UseTransportPlugins(configuration, options =>
                     {
-                        builder.Configure("azure", options =>
-                        {
-                            configuration.GetSection($"{AzureStorageQueueOptions.SectionName}").Bind(options);
+                        options.PluginFolder = Environment.GetEnvironmentVariable("TRANSPORTS_FOLDER") ?? TransportPluginOptions.DefaultFolder;
+                        options.SettingsFolder = configurationFolder;
+                    })
+                    .UseSqlServerSubscription(options =>
+                    {
+                        configuration.GetSection(SqlServerSubscriptionOptions.SectionName).Bind(options);
 
-                            if (string.IsNullOrWhiteSpace(options.StorageAccount))
-                            {
-                                options.ConnectionString = configuration.GetConnectionString("azure") ?? throw new ApplicationException("Missing connection string 'azure'.");
-                            }
-                        });
+                        if (string.IsNullOrWhiteSpace(options.ConnectionString))
+                        {
+                            options.ConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
+                        }
                     })
                     .Services
                     .AddHostedService<Scheduler>();

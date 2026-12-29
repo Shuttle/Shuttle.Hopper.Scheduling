@@ -50,13 +50,21 @@ public class Program
             .AddApiVersioning(options =>
             {
                 options.DefaultApiVersion = apiVersion1;
-                options.AssumeDefaultVersionWhenUnspecified = true;
                 options.ReportApiVersions = true;
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
             })
             .AddApiExplorer(options =>
             {
                 options.GroupNameFormat = "'v'VVV";
                 options.SubstituteApiVersionInUrl = true;
+            })
+            .AddOpenApi(options =>
+            {
+                options.Document.AddSchemaTransformer((schema, _, _) =>
+                {
+                    schema.Title = schema.Title?.Replace("+", "_");
+                    return Task.CompletedTask;
+                });
             });
 
         webApplicationBuilder.Services
@@ -65,14 +73,6 @@ public class Program
                 builder.AddSerilog();
             })
             .AddEndpointsApiExplorer()
-            .AddOpenApi(options =>
-            {
-                options.AddSchemaTransformer((schema, _, _) =>
-                {
-                    schema.Title = schema.Title?.Replace("+", "_");
-                    return Task.CompletedTask;
-                });
-            })
             .AddAccessAuthorization(options =>
             {
                 configuration.GetSection(AccessAuthorizationOptions.SectionName).Bind(options);
@@ -106,7 +106,7 @@ public class Program
 
         app.UseCors("AllowAll");
 
-        app.MapOpenApi();
+        app.MapOpenApi().WithDocumentPerVersion();
         app.MapScalarApiReference(options =>
         {
             options

@@ -50,6 +50,32 @@ public class ScheduleFixture
     }
 
     [Test]
+    public void Should_calculate_the_next_notification_in_utc()
+    {
+        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, null, null);
+
+        AssertNextMinute(schedule);
+
+        schedule.SetCronExpression(EveryMinuteCronExpression);
+
+        AssertNextMinute(schedule);
+
+        schedule = new(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTime.UtcNow.AddDays(1), null);
+
+        schedule.SetNextNotification();
+
+        AssertNextMinute(schedule);
+
+        return;
+
+        static void AssertNextMinute(Schedule schedule)
+        {
+            Assert.That(schedule.NextNotification.Kind, Is.EqualTo(DateTimeKind.Utc));
+            Assert.That(schedule.NextNotification, Is.LessThanOrEqualTo(DateTime.UtcNow.AddMinutes(2)));
+        }
+    }
+
+    [Test]
     public void Should_use_the_given_next_notification_when_specified()
     {
         var nextNotification = DateTime.UtcNow.AddDays(1);

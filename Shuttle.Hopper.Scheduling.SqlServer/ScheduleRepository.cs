@@ -109,7 +109,8 @@ public class ScheduleRepository(SchedulingDbContext dbContext) : IScheduleReposi
 
     private static Schedule Map(Models.Schedule model)
     {
-        return new(model.Id, model.Name, model.CronExpression, model.NextNotification, model.InboxWorkQueueUri);
+        // Sql Server does not store the kind, and the value is always saved as UTC.
+        return new(model.Id, model.Name, model.CronExpression, DateTime.SpecifyKind(model.NextNotification, DateTimeKind.Utc), model.InboxWorkQueueUri);
     }
 
     private static Models.Schedule Map(Schedule schedule)

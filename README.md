@@ -13,11 +13,16 @@
 | `Shuttle.Hopper.Scheduling.WebApi` | A minimal-API web service for managing schedules (create, search, update, remove). |
 | `Shuttle.Hopper.Scheduling.WebApi.Contracts` | The `v1` request/response DTOs used by `Shuttle.Hopper.Scheduling.WebApi`. |
 
-## Installation
+## Packages
+
+Consumers reference `Shuttle.Hopper.Scheduling.Messages` to receive notifications, and clients of the web API may reference `Shuttle.Hopper.Scheduling.WebApi.Contracts`:
 
 ```bash
-dotnet add package Shuttle.Hopper.Scheduling
+dotnet add package Shuttle.Hopper.Scheduling.Messages
+dotnet add package Shuttle.Hopper.Scheduling.WebApi.Contracts
 ```
+
+The other projects are run from source. All the projects target .NET 10.
 
 ## Registration
 
@@ -52,7 +57,7 @@ public class Schedule
 }
 ```
 
-- `CronExpression` is parsed with [`Shuttle.Cron`](https://github.com/Shuttle/Shuttle.Cron) to determine `NextNotification`.
+- `CronExpression` is parsed with [`Shuttle.Cron`](https://github.com/Shuttle/Shuttle.Cron) to determine `NextNotification`. It is evaluated in the local time zone of the application, so the server and the web API should use the same time zone (which is UTC in a container unless configured otherwise). `NextNotification` itself is always UTC.
 - `ShouldSendNotification` is `true` once `NextNotification` has elapsed.
 - `ShouldPublish` is `true` when `InboxWorkQueueUri` is empty — otherwise the notification is sent directly to that queue instead of being published.
 - `SetName`, `SetCronExpression`, and `SetInboxWorkQueueUri` mutate the schedule (re-calculating `NextNotification` when the cron expression changes); `SetNextNotification` advances `NextNotification` using the current cron expression.
@@ -80,19 +85,23 @@ public class Schedule
 
 | Property | Default | Description |
 |---|---|---|
-| `ConnectionString` | `Automation` | Name of the connection string (resolved via `IConfiguration.GetConnectionString`) used by the `SchedulingDbContext`. |
+| `ConnectionString` | | The connection string used by the `SchedulingDbContext`. The server and the web API set it to the connection string named `Automation`. |
 | `Schema` | `scheduling` | Default database schema for the scheduling tables. |
 | `CommandTimeout` | `00:01:00` | Command timeout applied to the underlying SQL Server provider. |
 
-`SectionName` (`Shuttle:Hopper:Scheduling:SqlServer`) identifies the configuration section above. Migrations are included in the project and can be applied with the standard EF Core tooling, e.g.:
+`SectionName` (`Shuttle:Hopper:Scheduling:SqlServer`) identifies the configuration section above.
+
+The database is created, or updated, by applying the migrations using the `dotnet-ef` tool:
 
 ```bash
-dotnet ef database update --project Shuttle.Hopper.Scheduling.SqlServer
+dotnet ef database update --project Shuttle.Hopper.Scheduling.SqlServer -- --connection "Server=.;Database=Automation;User ID=<user>;Password=<password>;TrustServerCertificate=True"
 ```
+
+Without `--connection` the `ConnectionString` is read from the `Shuttle:Hopper:Scheduling:SqlServer` section of the user secrets of the project.
 
 ## `Shuttle.Hopper.Scheduling.Server`
 
-The `Server` project hosts a `Scheduler` background service (`IHostedService`) that, every 5 seconds:
+The `Server` project hosts a `Scheduler` background service that, every 5 seconds:
 
 1. Loads all schedules via `IScheduleRepository`.
 2. For each schedule where `ShouldSendNotification` is `true`, dispatches a `ScheduleNotification`:
@@ -100,7 +109,65 @@ The `Server` project hosts a `Scheduler` background service (`IHostedService`) t
    - Otherwise **sends** the notification via `IBus.SendAsync` directly to the schedule's `InboxWorkQueueUri`.
 3. Advances `NextNotification` using the cron expression and persists it back through `IScheduleRepository.SetNextNotificationAsync`.
 
-The host is wired up with `Shuttle.Hopper` and the Azure Storage Queues transport (`Shuttle.Hopper.AzureStorageQueues`) in `Program.cs`, and requires a `CONFIGURATION_FOLDER` environment variable pointing at a directory containing its `appsettings.json`.
+A schedule that was missed while the server was not running results in one notification when it starts. Only one instance of the server should be running, since each instance would send its own notifications.
+
+The `CONFIGURATION_FOLDER` environment variable is required, and specifies the folder that contains `appsettings.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "Automation": "<connection-string>"
+  },
+  "Shuttle": {
+    "Hopper": {
+      "Inbox": {
+        "WorkTransportUri": "azuresq://azure/scheduling-server-work",
+        "ErrorTransportUri": "azuresq://azure/scheduling-server-error",
+        "ThreadCount": 1
+      }
+    }
+  }
+}
+```
+
+The server does not process any messages, but an inbox is required in order to use subscriptions.
+
+### Transports
+
+The server does not reference any Hopper transport. Transports are loaded when it starts, using [Shuttle.Hopper.Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md), so any transport that supports it may be used. Each transport requires its binaries and a settings file, whose names are case-sensitive on Linux:
+
+| Location | Contents |
+|---|---|
+| `{TRANSPORTS_FOLDER}/{transport}` | The binaries of the transport. The `TRANSPORTS_FOLDER` environment variable is optional and defaults to the `transports` folder of the application. |
+| `{CONFIGURATION_FOLDER}/Shuttle.Hopper.{transport}.settings.json` | The settings of the transport, next to `appsettings.json`. A transport is only loaded when this file exists, and at least one is required. |
+
+The server requires a transport for its own inbox, and for the scheme of every `InboxWorkQueueUri` and subscriber. The host of the URI selects the child key of `Options`; for example, `azuresq://azure/{queue}` uses the following `Shuttle.Hopper.AzureStorageQueues.settings.json`:
+
+```json
+{
+  "Options": {
+    "azure": {
+      "ConnectionString": "UseDevelopmentStorage=true"
+    }
+  }
+}
+```
+
+### Subscriptions
+
+Published notifications are sent to the subscribers in the [Shuttle.Hopper.SqlServer.Subscription](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.SqlServer.Subscription/README.md) store, which has to be the same store that the subscribers use. It is configured in the `Shuttle:Hopper:SqlServer:Subscription` section, and uses the `Automation` connection string when no `ConnectionString` is specified. The table is created when the server starts, unless `ConfigureDatabase` is `false`.
+
+A notification that is published while there are no subscribers is not delivered to anyone.
+
+### Development
+
+The launch profile uses the `transports` folder in the root of the repository, which is not under source control. The Azure Storage Queues transport is active by default, and has to be downloaded before the server is run, and again when its version changes:
+
+```powershell
+./.package/get-transport.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
+```
+
+The `Automation` connection string is specified in the user secrets of the server and the web API.
 
 ## `Shuttle.Hopper.Scheduling.Messages`
 
@@ -121,7 +188,7 @@ Handle it like any other `Shuttle.Hopper` message, e.g. via `IMessageHandler<Sch
 
 ## `Shuttle.Hopper.Scheduling.WebApi`
 
-A minimal-API web service, built on the same conventions as `Shuttle.Access.WebApi` / `Shuttle.Recall.WebApi`, for managing schedules directly against `IScheduleRepository` (create, search, look up, edit, remove — no message bus is required to run it). Authorization is delegated to a deployed `Shuttle.Access` instance via `Shuttle.Access.AspNetCore` (`AddAccessAuthorization`, `UseAccessAuthorization`, `.RequireSession()`), following the same pattern as `Shuttle.Recall.WebApi`.
+A minimal-API web service, built on the same conventions as `Shuttle.Access.WebApi` / `Shuttle.Recall.WebApi`, for managing schedules directly against `IScheduleRepository` (create, search, look up, edit, remove — no message bus is required to run it). Authorization is delegated to a deployed `Shuttle.Access` (version 13) instance via `Shuttle.Access.AspNetCore` (`AddAccessAuthorization`, `UseAccessAuthorization`, `.RequireSession()`), following the same pattern as `Shuttle.Recall.WebApi`.
 
 Endpoints (all under `/v1`, tagged `Schedules`):
 
@@ -142,5 +209,3 @@ It requires a `CONFIGURATION_FOLDER` environment variable pointing at a director
 ## `Shuttle.Hopper.Scheduling.WebApi.Contracts`
 
 The `v1` request/response DTOs (`Schedule`, `Schedule.Specification`, `RegisterSchedule`, `SetName`, `SetCronExpression`, `SetInboxWorkQueueUri`) used by `Shuttle.Hopper.Scheduling.WebApi`, published as a standalone package so clients can depend on the contracts without pulling in the web host.
-
-Handle it like any other `Shuttle.Hopper` message, e.g. via `IMessageHandler<ScheduleNotification>` or `IContextMessageHandler<ScheduleNotification>`.

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
@@ -10,35 +10,53 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Scheduling
     public SchedulingDbContext CreateDbContext(string[] args)
     {
         /*
-            Right-click on `Shuttle.Hopper.Scheduling.SqlServer` and select `Manage User Secrets`
-            {
-              "Shuttle": {
-                "Hopper": {
-                  "Scheduling": {
-                    "SqlServer: {
-                      "ConnectionString": "Data Source=.;Initial Catalog=Scheduling;user id=<user>;password=<password>;TrustServerCertificate=true"
+            Either specify the connection string as an application argument:
+
+                dotnet ef database update -- --connection "<connection-string>"
+
+            or right-click on `Shuttle.Hopper.Scheduling.SqlServer` and select `Manage User Secrets`:
+
+                {
+                  "Shuttle": {
+                    "Hopper": {
+                      "Scheduling": {
+                        "SqlServer": {
+                          "ConnectionString": "Data Source=.;Initial Catalog=Scheduling;user id=<user>;password=<password>;TrustServerCertificate=true"
+                        }
+                      }
                     }
                   }
                 }
-              }
-            }
         */
 
+        var options = GetOptions(args);
+
         var optionsBuilder = new DbContextOptionsBuilder<SchedulingDbContext>();
+
+        optionsBuilder.UseSqlServer(options.ConnectionString, builder => builder.MigrationsHistoryTable("__EFMigrationsHistory", options.Schema));
+
+        return new(optionsBuilder.Options, Options.Create(options));
+    }
+
+    private static SchedulingSqlServerOptions GetOptions(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (!string.Equals(args[i], "--connection", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            return i + 1 >= args.Length
+                ? throw new ArgumentException("Missing value for --connection.")
+                : new() { ConnectionString = args[i + 1] };
+        }
 
         var configuration = new ConfigurationBuilder()
             .AddUserSecrets<DesignTimeDbContextFactory>()
             .Build();
 
-        var schedulingDbContextOptions = configuration.GetSection(SchedulingSqlServerOptions.SectionName).Get<SchedulingSqlServerOptions>();
-
-        if (schedulingDbContextOptions == null)
-        {
-            throw new ArgumentException($"Could not find a configuration section for '{SchedulingSqlServerOptions.SectionName}'.");
-        }
-
-        optionsBuilder.UseSqlServer(schedulingDbContextOptions.ConnectionString, builder => builder.MigrationsHistoryTable("__EFMigrationsHistory", schedulingDbContextOptions.Schema));
-
-        return new(optionsBuilder.Options, Options.Create(schedulingDbContextOptions));
+        return configuration.GetSection(SchedulingSqlServerOptions.SectionName).Get<SchedulingSqlServerOptions>()
+               ?? throw new ArgumentException($"Specify the connection string using '--connection', or add a configuration section for '{SchedulingSqlServerOptions.SectionName}'.");
     }
 }

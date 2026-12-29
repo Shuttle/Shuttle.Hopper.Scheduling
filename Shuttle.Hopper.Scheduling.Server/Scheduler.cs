@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Shuttle.Contract;
@@ -7,105 +7,85 @@ using Shuttle.Reflection;
 
 namespace Shuttle.Hopper.Scheduling.Server;
 
-public class Scheduler : IHostedService
+public class Scheduler(ILogger<Scheduler> logger, IServiceScopeFactory serviceScopeFactory) : BackgroundService
 {
-    private readonly CancellationToken _cancellationToken;
-    private readonly CancellationTokenSource _cancellationTokenSource = new();
-    private readonly TimeSpan _delayTimeSpan = TimeSpan.FromSeconds(5);
-    private readonly ILogger<Scheduler> _logger;
-    private readonly IServiceScopeFactory _serviceScopeFactory;
-    private Task? _processor;
+    private static readonly TimeSpan Delay = TimeSpan.FromSeconds(5);
 
-    public Scheduler(ILogger<Scheduler> logger, IServiceScopeFactory serviceScopeFactory)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger = Guard.AgainstNull(logger);
-        _serviceScopeFactory = Guard.AgainstNull(serviceScopeFactory);
-        _cancellationToken = _cancellationTokenSource.Token;
-    }
+        Guard.AgainstNull(logger);
+        Guard.AgainstNull(serviceScopeFactory);
 
-    public Task StartAsync(CancellationToken cancellationToken)
-    {
-        _processor = ProcessScheduleAsync();
-
-        return Task.CompletedTask;
-    }
-
-    public async Task StopAsync(CancellationToken cancellationToken)
-    {
-        await _cancellationTokenSource.CancelAsync();
-
-        if (_processor != null)
-        {
-            await _processor;
-        }
-    }
-
-    private async Task ProcessScheduleAsync()
-    {
         try
         {
-            while (!_cancellationToken.IsCancellationRequested)
+            while (!stoppingToken.IsCancellationRequested)
             {
-                var scope = _serviceScopeFactory.CreateScope();
-                var scheduleRepository = scope.ServiceProvider.GetRequiredService<IScheduleRepository>();
-                var bus = scope.ServiceProvider.GetRequiredService<IBus>();
+                await ProcessSchedulesAsync(stoppingToken);
 
-                var schedules = scheduleRepository.AllAsync(_cancellationToken).GetAwaiter().GetResult();
-
-                foreach (var schedule in schedules)
-                {
-                    if (!schedule.ShouldSendNotification)
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        if (schedule.ShouldPublish)
-                        {
-                            await bus.PublishAsync(new ScheduleNotification
-                            {
-                                Name = schedule.Name,
-                                CronExpression = schedule.CronExpression,
-                                NextNotification = schedule.NextNotification.ToUniversalTime()
-                            }, cancellationToken: _cancellationToken);
-
-                            _logger.LogDebug($"[published] : name = '{schedule.Name}' / cron = '{schedule.CronExpression}' / next notification = '{schedule.NextNotification:O}'");
-                        }
-                        else
-                        {
-                            await bus.SendAsync(new ScheduleNotification
-                            {
-                                Name = schedule.Name,
-                                CronExpression = schedule.CronExpression,
-                                NextNotification = schedule.NextNotification.ToUniversalTime()
-                            }, builder => builder.WithRecipient(schedule.InboxWorkQueueUri!), _cancellationToken);
-
-                            _logger.LogDebug($"[sent] : name = '{schedule.Name}' / cron = '{schedule.CronExpression}' / next notification = '{schedule.NextNotification:O}' / inbox work queue uri = '{schedule.InboxWorkQueueUri}'");
-                        }
-
-                        schedule.SetNextNotification();
-
-                        scheduleRepository.SetNextNotificationAsync(schedule.Id, schedule.NextNotification.ToUniversalTime(), _cancellationToken).GetAwaiter().GetResult();
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex.AllMessages());
-                    }
-                }
-
-                Task.Delay(_delayTimeSpan, _cancellationToken).GetAwaiter().GetResult();
+                await Task.Delay(Delay, stoppingToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // ignore
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex.AllMessages());
+            logger.LogError(ex, "{Message}", ex.AllMessages());
 
             Environment.Exit(1);
+        }
+    }
+
+    private async Task ProcessSchedulesAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+
+        var scheduleRepository = scope.ServiceProvider.GetRequiredService<IScheduleRepository>();
+        var bus = scope.ServiceProvider.GetRequiredService<IBus>();
+
+        foreach (var schedule in await scheduleRepository.AllAsync(cancellationToken))
+        {
+            if (!schedule.ShouldSendNotification)
+            {
+                continue;
+            }
+
+            try
+            {
+                await NotifyAsync(bus, schedule, cancellationToken);
+
+                schedule.SetNextNotification();
+
+                await scheduleRepository.SetNextNotificationAsync(schedule.Id, schedule.NextNotification, cancellationToken);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogError(ex, "[failed] : name = '{Name}' / {Message}", schedule.Name, ex.AllMessages());
+            }
+        }
+    }
+
+    private async Task NotifyAsync(IBus bus, Schedule schedule, CancellationToken cancellationToken)
+    {
+        var message = new ScheduleNotification
+        {
+            Name = schedule.Name,
+            CronExpression = schedule.CronExpression,
+            NextNotification = schedule.NextNotification
+        };
+
+        if (schedule.ShouldPublish)
+        {
+            await bus.PublishAsync(message, cancellationToken: cancellationToken);
+
+            logger.LogDebug("[published] : name = '{Name}' / cron = '{CronExpression}' / next notification = '{NextNotification:O}'", schedule.Name, schedule.CronExpression, schedule.NextNotification);
+        }
+        else
+        {
+            await bus.SendAsync(message, builder => builder.WithRecipient(schedule.InboxWorkQueueUri!), cancellationToken);
+
+            logger.LogDebug("[sent] : name = '{Name}' / cron = '{CronExpression}' / next notification = '{NextNotification:O}' / inbox work queue uri = '{InboxWorkQueueUri}'", schedule.Name, schedule.CronExpression, schedule.NextNotification, schedule.InboxWorkQueueUri);
         }
     }
 }
