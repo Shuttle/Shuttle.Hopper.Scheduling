@@ -57,7 +57,7 @@ public class Scheduler(ILogger<Scheduler> logger, IServiceScopeFactory serviceSc
 
                 schedule.SetNextNotification();
 
-                await scheduleRepository.SetNextNotificationAsync(schedule.Id, schedule.NextNotification, cancellationToken);
+                await scheduleRepository.SetNextNotificationAsync(schedule.Id, schedule.NextNotificationAt, cancellationToken);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
@@ -72,20 +72,20 @@ public class Scheduler(ILogger<Scheduler> logger, IServiceScopeFactory serviceSc
         {
             Name = schedule.Name,
             CronExpression = schedule.CronExpression,
-            NextNotification = schedule.NextNotification
+            NextNotificationAt = schedule.NextNotificationAt
         };
 
         if (schedule.ShouldPublish)
         {
             await bus.PublishAsync(message, cancellationToken: cancellationToken);
 
-            logger.LogDebug("[published] : name = '{Name}' / cron = '{CronExpression}' / next notification = '{NextNotification:O}'", schedule.Name, schedule.CronExpression, schedule.NextNotification);
+            logger.LogDebug("[published] : name = '{Name}' / cron = '{CronExpression}' / next notification = '{NextNotificationAt:O}'", schedule.Name, schedule.CronExpression, schedule.NextNotificationAt);
         }
         else
         {
             await bus.SendAsync(message, builder => builder.WithRecipient(schedule.InboxWorkQueueUri!), cancellationToken);
 
-            logger.LogDebug("[sent] : name = '{Name}' / cron = '{CronExpression}' / next notification = '{NextNotification:O}' / inbox work queue uri = '{InboxWorkQueueUri}'", schedule.Name, schedule.CronExpression, schedule.NextNotification, schedule.InboxWorkQueueUri);
+            logger.LogDebug("[sent] : name = '{Name}' / cron = '{CronExpression}' / next notification = '{NextNotificationAt:O}' / inbox work queue uri = '{InboxWorkQueueUri}'", schedule.Name, schedule.CronExpression, schedule.NextNotificationAt, schedule.InboxWorkQueueUri);
         }
     }
 }

@@ -1,0 +1,69 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Package" ToolsVersion="15">
+    <PropertyGroup>
+        <LinuxRuntimeIdentifier>linux-x64</LinuxRuntimeIdentifier>
+        <WindowsRuntimeIdentifier>win-x64</WindowsRuntimeIdentifier>
+        <Version>$(Version)</Version>
+        <RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))</RepositoryRoot>
+        <DeploymentFolder>$(MSBuildProjectDirectory)/deployment</DeploymentFolder>
+        <ServerProject>$(RepositoryRoot)/Shuttle.Hopper.Scheduling.Server/Shuttle.Hopper.Scheduling.Server.csproj</ServerProject>
+        <SqlServerProject>$(RepositoryRoot)/Shuttle.Hopper.Scheduling.SqlServer/Shuttle.Hopper.Scheduling.SqlServer.csproj</SqlServerProject>
+        <BundleName>shuttle-hopper-scheduling-efbundle</BundleName>
+        <!-- Only required to create the context while bundling: without it the user secrets would be read. -->
+        <BundleArguments>-- --connection &quot;Server=.;Database=Scheduling&quot;</BundleArguments>
+        <TransportVersion>24.0.0-rc.1</TransportVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(ServerProject)" />
+        <ProjectReference Include="$(RepositoryRoot)/Shuttle.Hopper.Scheduling.WebApi/Shuttle.Hopper.Scheduling.WebApi.csproj" />
+        <!-- The transports included in the server image; see the README to use any other transport. -->
+        <Transport Include="Shuttle.Hopper.AzureStorageQueues" />
+        <Transport Include="Shuttle.Hopper.RabbitMQ" />
+        <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-server">
+            <Name>shuttle/scheduling-server</Name>
+        </DockerFile>
+        <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-webapi">
+            <Name>shuttle/scheduling-webapi</Name>
+        </DockerFile>
+        <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-linux-sqlserver-demo">
+            <Name>shuttle/scheduling-sqlserver-linux</Name>
+        </DockerFile>
+    </ItemGroup>
+
+    <Target Name="Validate">
+        <Error Condition="'$(Version)' == ''" Text="Version property is required. Use -p:Version={version}" />
+    </Target>
+
+    <Target Name="EfBundle" DependsOnTargets="Validate">
+        <Exec Command="dotnet tool restore" WorkingDirectory="$(RepositoryRoot)" />
+        <Exec Command="dotnet restore &quot;$(SqlServerProject)&quot;" WorkingDirectory="$(RepositoryRoot)" />
+        <Exec
+            Command="dotnet ef migrations bundle -p &quot;$(SqlServerProject)&quot; --configuration Release -r $(LinuxRuntimeIdentifier) --self-contained --output &quot;$(DeploymentFolder)/$(BundleName)-$(LinuxRuntimeIdentifier)&quot; --force $(BundleArguments)"
+            WorkingDirectory="$(RepositoryRoot)" />
+        <Exec
+            Command="dotnet ef migrations bundle -p &quot;$(SqlServerProject)&quot; --configuration Release -r $(WindowsRuntimeIdentifier) --self-contained --output &quot;$(DeploymentFolder)/$(BundleName)-$(WindowsRuntimeIdentifier).exe&quot; --force $(BundleArguments)"
+            WorkingDirectory="$(RepositoryRoot)" />
+    </Target>
+
+    <Target Name="Package" DependsOnTargets="EfBundle">
+        <!-- Files from a previous version would otherwise remain in the images. -->
+        <RemoveDir Directories="$(DeploymentFolder)/%(ProjectReference.Filename)" />
+
+        <Exec
+            Command="dotnet publish &quot;%(ProjectReference.Identity)&quot; -c Release -f net10.0 -r $(LinuxRuntimeIdentifier) --self-contained false --output &quot;$(DeploymentFolder)/%(ProjectReference.Filename)&quot;" />
+
+        <ItemGroup>
+            <AppSettingsFiles Include="$(DeploymentFolder)/**/appsettings*.json" />
+            <AppSettingsFiles Include="$(DeploymentFolder)/**/Shuttle.Hopper.*.settings*.json" />
+        </ItemGroup>
+
+        <Delete Files="@(AppSettingsFiles)" />
+
+        <!-- The web API does not send messages, so only the server requires transports. -->
+        <Exec
+            Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/get-transport.ps1&quot; -Package @(Transport, ',') -Version $(TransportVersion) -Runtime $(LinuxRuntimeIdentifier) -OutputFolder &quot;$(DeploymentFolder)/Shuttle.Hopper.Scheduling.Server/transports&quot;" />
+
+        <Exec
+            Command="docker build -t %(DockerFile.Name):latest -t %(DockerFile.Name):$(Version) -f &quot;%(DockerFile.Identity)&quot; &quot;$(MSBuildProjectDirectory)&quot;" />
+    </Target>
+</Project>

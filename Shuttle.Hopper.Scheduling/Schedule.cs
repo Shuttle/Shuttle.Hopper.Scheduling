@@ -7,13 +7,13 @@ public class Schedule
 {
     private CronExpression _cronExpression;
 
-    public Schedule(Guid id, string name, string cronExpression, DateTime? nextNotification, string? inboxWorkQueueUri)
+    public Schedule(Guid id, string name, string cronExpression, DateTimeOffset? nextNotificationAt, string? inboxWorkQueueUri)
     {
         Id = id;
         Name = Guard.AgainstEmpty(name);
         CronExpression = Guard.AgainstEmpty(cronExpression);
         _cronExpression = new(CronExpression);
-        NextNotification = nextNotification ?? GetNextNotification();
+        NextNotificationAt = nextNotificationAt ?? GetNextNotification();
         InboxWorkQueueUri = inboxWorkQueueUri;
     }
 
@@ -24,22 +24,22 @@ public class Schedule
     public string? InboxWorkQueueUri { get; private set; }
 
     public string Name { get; private set; }
-    public DateTime NextNotification { get; private set; }
+    public DateTimeOffset NextNotificationAt { get; private set; }
     public bool ShouldPublish => string.IsNullOrWhiteSpace(InboxWorkQueueUri);
 
-    public bool ShouldSendNotification => DateTime.UtcNow >= NextNotification;
+    public bool ShouldSendNotification => DateTimeOffset.UtcNow >= NextNotificationAt;
 
-    private DateTime GetNextNotification()
+    private DateTimeOffset GetNextNotification()
     {
         // The cron expression is evaluated in the local time zone.
-        return DateTime.SpecifyKind(_cronExpression.NextOccurrence(), DateTimeKind.Local).ToUniversalTime();
+        return new DateTimeOffset(DateTime.SpecifyKind(_cronExpression.NextOccurrence(), DateTimeKind.Local)).ToUniversalTime();
     }
 
     public void SetCronExpression(string cronExpression)
     {
         CronExpression = Guard.AgainstEmpty(cronExpression);
         _cronExpression = new(CronExpression);
-        NextNotification = GetNextNotification();
+        NextNotificationAt = GetNextNotification();
     }
 
     public void SetInboxWorkQueueUri(string? inboxWorkQueueUri)
@@ -54,15 +54,15 @@ public class Schedule
 
     public void SetNextNotification()
     {
-        NextNotification = GetNextNotification();
+        NextNotificationAt = GetNextNotification();
     }
 
     public class Specification
     {
         public List<Guid> Ids { get; } = [];
         public string NameMatch { get; private set; } = string.Empty;
-        public DateTime? NextNotificationFromInclusive { get; private set; }
-        public DateTime? NextNotificationToExclusive { get; private set; }
+        public DateTimeOffset? NextNotificationAtFromInclusive { get; private set; }
+        public DateTimeOffset? NextNotificationAtToExclusive { get; private set; }
 
         public Specification AddId(Guid id)
         {
@@ -85,16 +85,16 @@ public class Schedule
             return this;
         }
 
-        public Specification WithNextNotificationFromInclusive(DateTime value)
+        public Specification WithNextNotificationAtFromInclusive(DateTimeOffset value)
         {
-            NextNotificationFromInclusive = value;
+            NextNotificationAtFromInclusive = value;
 
             return this;
         }
 
-        public Specification WithNextNotificationToExclusive(DateTime value)
+        public Specification WithNextNotificationAtToExclusive(DateTimeOffset value)
         {
-            NextNotificationToExclusive = value;
+            NextNotificationAtToExclusive = value;
 
             return this;
         }

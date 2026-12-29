@@ -59,7 +59,7 @@ public class ScheduleRepository(SchedulingDbContext dbContext) : IScheduleReposi
         model.Name = schedule.Name;
         model.CronExpression = schedule.CronExpression;
         model.InboxWorkQueueUri = schedule.InboxWorkQueueUri;
-        model.NextNotification = schedule.NextNotification;
+        model.NextNotificationAt = schedule.NextNotificationAt;
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
@@ -80,20 +80,20 @@ public class ScheduleRepository(SchedulingDbContext dbContext) : IScheduleReposi
             query = query.Where(item => item.Name.Contains(specification.NameMatch));
         }
 
-        if (specification.NextNotificationFromInclusive.HasValue)
+        if (specification.NextNotificationAtFromInclusive.HasValue)
         {
-            query = query.Where(item => item.NextNotification >= specification.NextNotificationFromInclusive.Value);
+            query = query.Where(item => item.NextNotificationAt >= specification.NextNotificationAtFromInclusive.Value);
         }
 
-        if (specification.NextNotificationToExclusive.HasValue)
+        if (specification.NextNotificationAtToExclusive.HasValue)
         {
-            query = query.Where(item => item.NextNotification < specification.NextNotificationToExclusive.Value);
+            query = query.Where(item => item.NextNotificationAt < specification.NextNotificationAtToExclusive.Value);
         }
 
         return (await query.ToListAsync(cancellationToken)).Select(Map);
     }
 
-    public async Task SetNextNotificationAsync(Guid id, DateTime nextNotification, CancellationToken cancellationToken = default)
+    public async Task SetNextNotificationAsync(Guid id, DateTimeOffset nextNotificationAt, CancellationToken cancellationToken = default)
     {
         var model = await dbContext.Schedules.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
 
@@ -102,15 +102,14 @@ public class ScheduleRepository(SchedulingDbContext dbContext) : IScheduleReposi
             return;
         }
 
-        model.NextNotification = nextNotification;
+        model.NextNotificationAt = nextNotificationAt;
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private static Schedule Map(Models.Schedule model)
     {
-        // Sql Server does not store the kind, and the value is always saved as UTC.
-        return new(model.Id, model.Name, model.CronExpression, DateTime.SpecifyKind(model.NextNotification, DateTimeKind.Utc), model.InboxWorkQueueUri);
+        return new(model.Id, model.Name, model.CronExpression, model.NextNotificationAt, model.InboxWorkQueueUri);
     }
 
     private static Models.Schedule Map(Schedule schedule)
@@ -120,7 +119,7 @@ public class ScheduleRepository(SchedulingDbContext dbContext) : IScheduleReposi
             Id = schedule.Id,
             Name = schedule.Name,
             CronExpression = schedule.CronExpression,
-            NextNotification = schedule.NextNotification,
+            NextNotificationAt = schedule.NextNotificationAt,
             InboxWorkQueueUri = schedule.InboxWorkQueueUri
         };
     }

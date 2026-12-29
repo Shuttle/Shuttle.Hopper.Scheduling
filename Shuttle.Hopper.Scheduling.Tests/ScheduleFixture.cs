@@ -42,11 +42,11 @@ public class ScheduleFixture
     [Test]
     public void Should_calculate_the_next_notification_when_none_is_specified()
     {
-        var before = DateTime.UtcNow;
+        var before = DateTimeOffset.UtcNow;
 
         var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, null, null);
 
-        Assert.That(schedule.NextNotification, Is.GreaterThan(before));
+        Assert.That(schedule.NextNotificationAt, Is.GreaterThan(before));
     }
 
     [Test]
@@ -60,7 +60,7 @@ public class ScheduleFixture
 
         AssertNextMinute(schedule);
 
-        schedule = new(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTime.UtcNow.AddDays(1), null);
+        schedule = new(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTimeOffset.UtcNow.AddDays(1), null);
 
         schedule.SetNextNotification();
 
@@ -70,25 +70,25 @@ public class ScheduleFixture
 
         static void AssertNextMinute(Schedule schedule)
         {
-            Assert.That(schedule.NextNotification.Kind, Is.EqualTo(DateTimeKind.Utc));
-            Assert.That(schedule.NextNotification, Is.LessThanOrEqualTo(DateTime.UtcNow.AddMinutes(2)));
+            Assert.That(schedule.NextNotificationAt.Offset, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(schedule.NextNotificationAt, Is.LessThanOrEqualTo(DateTimeOffset.UtcNow.AddMinutes(2)));
         }
     }
 
     [Test]
     public void Should_use_the_given_next_notification_when_specified()
     {
-        var nextNotification = DateTime.UtcNow.AddDays(1);
+        var nextNotificationAt = DateTimeOffset.UtcNow.AddDays(1);
 
-        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, nextNotification, null);
+        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, nextNotificationAt, null);
 
-        Assert.That(schedule.NextNotification, Is.EqualTo(nextNotification));
+        Assert.That(schedule.NextNotificationAt, Is.EqualTo(nextNotificationAt));
     }
 
     [Test]
     public void Should_indicate_that_a_notification_should_be_sent_when_the_next_notification_has_elapsed()
     {
-        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTime.UtcNow.AddMinutes(-1), null);
+        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTimeOffset.UtcNow.AddMinutes(-1), null);
 
         Assert.That(schedule.ShouldSendNotification, Is.True);
     }
@@ -96,7 +96,7 @@ public class ScheduleFixture
     [Test]
     public void Should_indicate_that_a_notification_should_not_be_sent_when_the_next_notification_is_in_the_future()
     {
-        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTime.UtcNow.AddDays(1), null);
+        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTimeOffset.UtcNow.AddDays(1), null);
 
         Assert.That(schedule.ShouldSendNotification, Is.False);
     }
@@ -120,14 +120,14 @@ public class ScheduleFixture
     [Test]
     public void Should_be_able_to_set_the_next_notification()
     {
-        var nextNotification = DateTime.UtcNow.AddDays(1);
+        var nextNotificationAt = DateTimeOffset.UtcNow.AddDays(1);
 
-        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, nextNotification, null);
+        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, nextNotificationAt, null);
 
         schedule.SetNextNotification();
 
-        Assert.That(schedule.NextNotification, Is.Not.EqualTo(nextNotification));
-        Assert.That(schedule.NextNotification, Is.GreaterThan(DateTime.UtcNow));
+        Assert.That(schedule.NextNotificationAt, Is.Not.EqualTo(nextNotificationAt));
+        Assert.That(schedule.NextNotificationAt, Is.GreaterThan(DateTimeOffset.UtcNow));
     }
 
     [Test]
@@ -151,12 +151,12 @@ public class ScheduleFixture
     [Test]
     public void Should_be_able_to_set_the_cron_expression_and_recalculate_the_next_notification()
     {
-        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTime.UtcNow.AddDays(1), null);
+        var schedule = new Schedule(Guid.NewGuid(), "schedule-name", EveryMinuteCronExpression, DateTimeOffset.UtcNow.AddDays(1), null);
 
         schedule.SetCronExpression(EveryMinuteCronExpression);
 
         Assert.That(schedule.CronExpression, Is.EqualTo(EveryMinuteCronExpression));
-        Assert.That(schedule.NextNotification, Is.LessThan(DateTime.UtcNow.AddDays(1)));
+        Assert.That(schedule.NextNotificationAt, Is.LessThan(DateTimeOffset.UtcNow.AddDays(1)));
     }
 
     [Test]
@@ -193,18 +193,18 @@ public class ScheduleFixture
     public void Should_be_able_to_build_a_specification()
     {
         var id = Guid.NewGuid();
-        var fromInclusive = DateTime.UtcNow;
-        var toExclusive = DateTime.UtcNow.AddDays(1);
+        var fromInclusive = DateTimeOffset.UtcNow;
+        var toExclusive = DateTimeOffset.UtcNow.AddDays(1);
 
         var specification = new Schedule.Specification()
             .AddId(id)
             .WithNameMatch("schedule")
-            .WithNextNotificationFromInclusive(fromInclusive)
-            .WithNextNotificationToExclusive(toExclusive);
+            .WithNextNotificationAtFromInclusive(fromInclusive)
+            .WithNextNotificationAtToExclusive(toExclusive);
 
         Assert.That(specification.Ids, Does.Contain(id));
         Assert.That(specification.NameMatch, Is.EqualTo("schedule"));
-        Assert.That(specification.NextNotificationFromInclusive, Is.EqualTo(fromInclusive));
-        Assert.That(specification.NextNotificationToExclusive, Is.EqualTo(toExclusive));
+        Assert.That(specification.NextNotificationAtFromInclusive, Is.EqualTo(fromInclusive));
+        Assert.That(specification.NextNotificationAtToExclusive, Is.EqualTo(toExclusive));
     }
 }

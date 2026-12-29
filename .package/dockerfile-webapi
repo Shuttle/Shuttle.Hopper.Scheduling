@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+
+COPY ./deployment/Shuttle.Hopper.Scheduling.WebApi/. /opt/shuttle.hopper.scheduling.webapi/.
+
+WORKDIR /opt/shuttle.hopper.scheduling.webapi/
+
+ENTRYPOINT ["dotnet", "Shuttle.Hopper.Scheduling.WebApi.dll"]

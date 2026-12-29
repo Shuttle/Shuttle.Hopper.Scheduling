@@ -1,5 +1,14 @@
 <Solution>
+  <Folder Name="/.package/">
+    <File Path=".package/docker-push.ps1" />
+    <File Path=".package/dockerfile-linux-sqlserver-demo" />
+    <File Path=".package/dockerfile-server" />
+    <File Path=".package/dockerfile-webapi" />
+    <File Path=".package/get-transport.ps1" />
+    <File Path=".package/package.msbuild" />
+  </Folder>
   <Folder Name="/Solution Items/">
+    <File Path=".config/dotnet-tools.json" />
     <File Path=".gitignore" />
     <File Path="LICENSE" />
     <File Path="README.md" />

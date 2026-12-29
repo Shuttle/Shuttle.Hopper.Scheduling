@@ -18,5 +18,5 @@ public class Schedule
     [StringLength(130)]
     public string Name { get; set; } = string.Empty;
 
-    public DateTime NextNotification { get; set; }
+    public DateTimeOffset NextNotificationAt { get; set; }
 }

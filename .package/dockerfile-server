@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+
+COPY ./deployment/Shuttle.Hopper.Scheduling.Server/. /opt/shuttle.hopper.scheduling.server/.
+
+WORKDIR /opt/shuttle.hopper.scheduling.server/
+
+ENTRYPOINT ["dotnet", "Shuttle.Hopper.Scheduling.Server.dll"]

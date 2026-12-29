@@ -8,5 +8,5 @@ public interface IScheduleRepository
     Task RemoveAsync(Guid id, CancellationToken cancellationToken = default);
     Task SaveAsync(Schedule schedule, CancellationToken cancellationToken = default);
     Task<IEnumerable<Schedule>> SearchAsync(Schedule.Specification specification, CancellationToken cancellationToken = default);
-    Task SetNextNotificationAsync(Guid id, DateTime nextNotification, CancellationToken cancellationToken = default);
+    Task SetNextNotificationAsync(Guid id, DateTimeOffset nextNotificationAt, CancellationToken cancellationToken = default);
 }

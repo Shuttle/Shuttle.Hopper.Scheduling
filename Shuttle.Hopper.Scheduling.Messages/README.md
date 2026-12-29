@@ -17,7 +17,7 @@ public class ScheduleNotification
 {
     public string Name { get; set; }
     public string CronExpression { get; set; }
-    public DateTime NextNotification { get; set; }
+    public DateTimeOffset NextNotificationAt { get; set; }
 }
 ```
 
@@ -25,7 +25,7 @@ public class ScheduleNotification
 |---|---|
 | `Name` | The name of the schedule that triggered the notification. |
 | `CronExpression` | The cron expression that determined when the notification was due. |
-| `NextNotification` | The (UTC) occurrence time that triggered this notification. |
+| `NextNotificationAt` | The (UTC) occurrence time that triggered this notification. |
 
 Handle it like any other `Shuttle.Hopper` message, e.g. via `IMessageHandler<ScheduleNotification>` or `IContextMessageHandler<ScheduleNotification>`.
 

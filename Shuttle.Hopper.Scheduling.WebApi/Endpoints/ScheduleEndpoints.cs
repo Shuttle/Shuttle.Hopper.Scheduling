@@ -79,7 +79,7 @@ public static class ScheduleEndpoints
             Id = schedule.Id,
             Name = schedule.Name,
             CronExpression = schedule.CronExpression,
-            NextNotification = schedule.NextNotification,
+            NextNotificationAt = schedule.NextNotificationAt,
             InboxWorkQueueUri = schedule.InboxWorkQueueUri
         };
     }
@@ -150,14 +150,14 @@ public static class ScheduleEndpoints
             search.WithNameMatch(specification.NameMatch);
         }
 
-        if (specification.NextNotificationFromInclusive.HasValue)
+        if (specification.NextNotificationAtFromInclusive.HasValue)
         {
-            search.WithNextNotificationFromInclusive(specification.NextNotificationFromInclusive.Value);
+            search.WithNextNotificationAtFromInclusive(specification.NextNotificationAtFromInclusive.Value);
         }
 
-        if (specification.NextNotificationToExclusive.HasValue)
+        if (specification.NextNotificationAtToExclusive.HasValue)
         {
-            search.WithNextNotificationToExclusive(specification.NextNotificationToExclusive.Value);
+            search.WithNextNotificationAtToExclusive(specification.NextNotificationAtToExclusive.Value);
         }
 
         return Results.Ok((await scheduleRepository.SearchAsync(search, cancellationToken)).Select(Map).ToList());

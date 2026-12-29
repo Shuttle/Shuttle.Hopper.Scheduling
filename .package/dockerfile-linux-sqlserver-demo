@@ -1,0 +1,19 @@
+FROM mcr.microsoft.com/mssql/server:2022-latest
+
+USER root
+
+RUN mkdir /tmp/db && chown -R mssql /tmp/db
+
+COPY ./deployment/shuttle-hopper-scheduling-efbundle-linux-x64 /tmp/db/efbundle-linux-x64
+
+ARG PASSWORD=Pass!000
+
+ENV ACCEPT_EULA=Y
+ENV SA_PASSWORD=$PASSWORD
+
+RUN ( /opt/mssql/bin/sqlservr & ) | grep -q "Service Broker manager has started" \
+    && /tmp/db/efbundle-linux-x64 --verbose -- --connection "Data Source=.;Initial Catalog=Scheduling;user id=sa;password=$SA_PASSWORD;TrustServerCertificate=true" \
+    && rm -r /tmp/db \
+    && pkill sqlservr
+
+ENTRYPOINT ["/opt/mssql/bin/sqlservr"]

@@ -38,7 +38,7 @@ public class Program
             .AddUserSecrets<Program>(true)
             .AddEnvironmentVariables();
 
-        var schedulingConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
+        var schedulingConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
 
         Log.Logger = new LoggerConfiguration()
             .ReadFrom.Configuration(configuration)

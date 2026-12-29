@@ -48,7 +48,7 @@ internal class Program
                     {
                         configuration.GetSection(SchedulingSqlServerOptions.SectionName).Bind(options);
 
-                        options.ConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
+                        options.ConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
                     })
                     .Services
                     .AddHopper(options =>
@@ -66,7 +66,7 @@ internal class Program
 
                         if (string.IsNullOrWhiteSpace(options.ConnectionString))
                         {
-                            options.ConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
+                            options.ConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
                         }
                     })
                     .Services
