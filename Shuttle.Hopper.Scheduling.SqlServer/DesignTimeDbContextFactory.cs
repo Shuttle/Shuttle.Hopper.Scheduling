@@ -31,7 +31,10 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Scheduling
 
         var configuration = new ConfigurationBuilder()
             .AddUserSecrets<DesignTimeDbContextFactory>()
-            .AddCommandLine(args)
+            .AddCommandLine(args, new Dictionary<string, string>
+            {
+                ["--connection"] = $"{SchedulingSqlServerOptions.SectionName}:{nameof(SchedulingSqlServerOptions.ConnectionString)}"
+            })
             .Build();
 
         var options = configuration.GetSection(SchedulingSqlServerOptions.SectionName).Get<SchedulingSqlServerOptions>()
