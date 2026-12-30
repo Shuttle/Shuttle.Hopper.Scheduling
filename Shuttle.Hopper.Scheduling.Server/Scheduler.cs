@@ -3,7 +3,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Shuttle.Contract;
 using Shuttle.Hopper.Scheduling.Messages.v1;
-using Shuttle.Reflection;
 
 namespace Shuttle.Hopper.Scheduling.Server;
 
@@ -31,7 +30,7 @@ public class Scheduler(ILogger<Scheduler> logger, IServiceScopeFactory serviceSc
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "{Message}", ex.AllMessages());
+            logger.LogError(ex, "[scheduler failed]");
 
             Environment.Exit(1);
         }
@@ -61,7 +60,7 @@ public class Scheduler(ILogger<Scheduler> logger, IServiceScopeFactory serviceSc
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(ex, "[failed] : name = '{Name}' / {Message}", schedule.Name, ex.AllMessages());
+                logger.LogError(ex, "[failed] : name = '{Name}'", schedule.Name);
             }
         }
     }
