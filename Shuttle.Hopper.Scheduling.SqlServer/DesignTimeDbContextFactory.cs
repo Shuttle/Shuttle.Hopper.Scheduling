@@ -29,34 +29,18 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Scheduling
                 }
         */
 
-        var options = GetOptions(args);
+        var configuration = new ConfigurationBuilder()
+            .AddUserSecrets<DesignTimeDbContextFactory>()
+            .AddCommandLine(args)
+            .Build();
+
+        var options = configuration.GetSection(SchedulingSqlServerOptions.SectionName).Get<SchedulingSqlServerOptions>()
+                      ?? throw new InvalidOperationException($"Could not find a section called '{SchedulingSqlServerOptions.SectionName}' in the configuration.");
 
         var optionsBuilder = new DbContextOptionsBuilder<SchedulingDbContext>();
 
         optionsBuilder.UseSqlServer(options.ConnectionString, builder => builder.MigrationsHistoryTable("__EFMigrationsHistory", options.Schema));
 
         return new(optionsBuilder.Options, Options.Create(options));
-    }
-
-    private static SchedulingSqlServerOptions GetOptions(string[] args)
-    {
-        for (var i = 0; i < args.Length; i++)
-        {
-            if (!string.Equals(args[i], "--connection", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            return i + 1 >= args.Length
-                ? throw new ArgumentException("Missing value for --connection.")
-                : new() { ConnectionString = args[i + 1] };
-        }
-
-        var configuration = new ConfigurationBuilder()
-            .AddUserSecrets<DesignTimeDbContextFactory>()
-            .Build();
-
-        return configuration.GetSection(SchedulingSqlServerOptions.SectionName).Get<SchedulingSqlServerOptions>()
-               ?? throw new ArgumentException($"Specify the connection string using '--connection', or add a configuration section for '{SchedulingSqlServerOptions.SectionName}'.");
     }
 }

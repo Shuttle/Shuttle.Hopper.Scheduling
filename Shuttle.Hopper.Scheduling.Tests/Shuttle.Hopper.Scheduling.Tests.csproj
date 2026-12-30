@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Shuttle.Hopper.Scheduling.WebApi\Shuttle.Hopper.Scheduling.WebApi.csproj" />
     <ProjectReference Include="..\Shuttle.Hopper.Scheduling\Shuttle.Hopper.Scheduling.csproj" />
   </ItemGroup>
 

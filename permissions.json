@@ -1,0 +1,17 @@
+[
+  {
+    "name": "scheduling://*",
+    "description": "Scheduling: all permissions",
+    "status": 1
+  },
+  {
+    "name": "scheduling://schedules/manage",
+    "description": "Scheduling: register, edit, and remove schedules",
+    "status": 1
+  },
+  {
+    "name": "scheduling://schedules/view",
+    "description": "Scheduling: search for, and look up, schedules",
+    "status": 1
+  }
+]

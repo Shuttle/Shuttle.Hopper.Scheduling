@@ -15,43 +15,43 @@ public static class ScheduleEndpoints
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.View);
 
         app.MapGet("/v{version:apiVersion}/schedules/{id:Guid}", Get)
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.View);
 
         app.MapPost("/v{version:apiVersion}/schedules", Post)
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.Manage);
 
         app.MapDelete("/v{version:apiVersion}/schedules/{id:Guid}", Delete)
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.Manage);
 
         app.MapPatch("/v{version:apiVersion}/schedules/{id:Guid}/name", PatchName)
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.Manage);
 
         app.MapPatch("/v{version:apiVersion}/schedules/{id:Guid}/cron-expression", PatchCronExpression)
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.Manage);
 
         app.MapPatch("/v{version:apiVersion}/schedules/{id:Guid}/inbox-work-queue-uri", PatchInboxWorkQueueUri)
             .WithTags("Schedules")
             .WithApiVersionSet(versionSet)
             .MapToApiVersion(apiVersion1)
-            .RequireSession();
+            .RequireSystemPermission(Permissions.Schedules.Manage);
 
         return app;
     }

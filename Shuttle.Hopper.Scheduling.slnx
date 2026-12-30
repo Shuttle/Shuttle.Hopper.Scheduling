@@ -11,6 +11,7 @@
     <File Path=".config/dotnet-tools.json" />
     <File Path=".gitignore" />
     <File Path="LICENSE" />
+    <File Path="permissions.json" />
     <File Path="README.md" />
   </Folder>
   <Project Path="Shuttle.Hopper.Scheduling.SqlServer/Shuttle.Hopper.Scheduling.SqlServer.csproj" />

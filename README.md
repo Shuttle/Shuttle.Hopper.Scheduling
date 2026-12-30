@@ -94,10 +94,10 @@ public class Schedule
 The database is created, or updated, by applying the migrations using the `dotnet-ef` tool:
 
 ```bash
-dotnet ef database update --project Shuttle.Hopper.Scheduling.SqlServer -- --connection "Server=.;Database=Scheduling;User ID=<user>;Password=<password>;TrustServerCertificate=True"
+dotnet ef database update --project Shuttle.Hopper.Scheduling.SqlServer -- --Shuttle:Hopper:Scheduling:SqlServer:ConnectionString "Server=.;Database=Scheduling;User ID=<user>;Password=<password>;TrustServerCertificate=True"
 ```
 
-Without `--connection` the `ConnectionString` is read from the `Shuttle:Hopper:Scheduling:SqlServer` section of the user secrets of the project.
+Without this argument the `ConnectionString` is read from the `Shuttle:Hopper:Scheduling:SqlServer` section of the user secrets of the project.
 
 ## `Shuttle.Hopper.Scheduling.Server`
 
@@ -116,7 +116,8 @@ The `CONFIGURATION_FOLDER` environment variable is required, and specifies the f
 ```json
 {
   "ConnectionStrings": {
-    "Scheduling": "<connection-string>"
+    "Scheduling": "<connection-string>",
+    "Subscription": "<connection-string>"
   }
 }
 ```
@@ -146,7 +147,7 @@ The server requires a transport for the scheme of every `InboxWorkQueueUri` and 
 
 ### Subscriptions
 
-Published notifications are sent to the subscribers in the [Shuttle.Hopper.SqlServer.Subscription](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.SqlServer.Subscription/README.md) store, which has to be the same store that the subscribers use. It is configured in the `Shuttle:Hopper:SqlServer:Subscription` section, and uses the `Scheduling` connection string when no `ConnectionString` is specified. The table is created when the server starts, unless `ConfigureDatabase` is `false`.
+Published notifications are sent to the subscribers in the [Shuttle.Hopper.SqlServer.Subscription](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.SqlServer.Subscription/README.md) store, which has to be the same store that the subscribers use. It is configured in the `Shuttle:Hopper:SqlServer:Subscription` section, and uses the connection string named `Subscription` when no `ConnectionString` is specified; the server does not start when neither is available. The table is created when the server starts, unless `ConfigureDatabase` is `false`.
 
 A notification that is published while there are no subscribers is not delivered to anyone.
 
@@ -158,7 +159,7 @@ The launch profile uses the `transports` folder in the root of the repository, w
 ./.package/get-transport.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
 ```
 
-The `Scheduling` connection string is specified in the user secrets of the server and the web API.
+The `Scheduling` connection string is specified in the user secrets of the server and the web API, and the `Subscription` connection string in those of the server.
 
 ## `Shuttle.Hopper.Scheduling.Messages`
 
@@ -179,19 +180,31 @@ Handle it like any other `Shuttle.Hopper` message, e.g. via `IMessageHandler<Sch
 
 ## `Shuttle.Hopper.Scheduling.WebApi`
 
-A minimal-API web service, built on the same conventions as `Shuttle.Access.WebApi` / `Shuttle.Recall.WebApi`, for managing schedules directly against `IScheduleRepository` (create, search, look up, edit, remove — no message bus is required to run it). Authorization is delegated to a deployed `Shuttle.Access` (version 13) instance via `Shuttle.Access.AspNetCore` (`AddAccessAuthorization`, `UseAccessAuthorization`, `.RequireSession()`), following the same pattern as `Shuttle.Recall.WebApi`.
+A minimal-API web service, built on the same conventions as `Shuttle.Access.WebApi` / `Shuttle.Recall.WebApi`, for managing schedules directly against `IScheduleRepository` (create, search, look up, edit, remove — no message bus is required to run it). Authorization is delegated to a deployed `Shuttle.Access` (version 13) instance via `Shuttle.Access.AspNetCore` (`AddAccessAuthorization`, `UseAccessAuthorization`, `.RequireSystemPermission()`), following the same pattern as `Shuttle.Recall.WebApi`.
 
 Endpoints (all under `/v1`, tagged `Schedules`):
 
-| Method | Route | Description |
-|---|---|---|
-| `POST` | `/schedules/search` | Search using a `Schedule.Specification` (`Ids`, `NameMatch`, `NextNotificationAtFromInclusive`, `NextNotificationAtToExclusive`). |
-| `GET` | `/schedules/{id}` | Get a single schedule by id. |
-| `POST` | `/schedules` | Register a new schedule (`RegisterSchedule`). |
-| `DELETE` | `/schedules/{id}` | Remove a schedule. |
-| `PATCH` | `/schedules/{id}/name` | Set the schedule's name (`SetName`). |
-| `PATCH` | `/schedules/{id}/cron-expression` | Set the schedule's cron expression, recalculating `NextNotificationAt` (`SetCronExpression`). |
-| `PATCH` | `/schedules/{id}/inbox-work-queue-uri` | Set (or clear) the schedule's `InboxWorkQueueUri` (`SetInboxWorkQueueUri`). |
+| Method | Route | Permission | Description |
+|---|---|---|---|
+| `POST` | `/schedules/search` | `view` | Search using a `Schedule.Specification` (`Ids`, `NameMatch`, `NextNotificationAtFromInclusive`, `NextNotificationAtToExclusive`). |
+| `GET` | `/schedules/{id}` | `view` | Get a single schedule by id. |
+| `POST` | `/schedules` | `manage` | Register a new schedule (`RegisterSchedule`). |
+| `DELETE` | `/schedules/{id}` | `manage` | Remove a schedule. |
+| `PATCH` | `/schedules/{id}/name` | `manage` | Set the schedule's name (`SetName`). |
+| `PATCH` | `/schedules/{id}/cron-expression` | `manage` | Set the schedule's cron expression, recalculating `NextNotificationAt` (`SetCronExpression`). |
+| `PATCH` | `/schedules/{id}/inbox-work-queue-uri` | `manage` | Set (or clear) the schedule's `InboxWorkQueueUri` (`SetInboxWorkQueueUri`). |
+
+The permissions have to be registered in `Shuttle.Access`, and assigned to a role in the system tenant since schedules do not belong to a tenant:
+
+| Permission | Description |
+|---|---|
+| `scheduling://schedules/view` | Search for, and look up, schedules. |
+| `scheduling://schedules/manage` | Register, edit, and remove schedules. |
+| `scheduling://*` | All of the above. |
+
+To register them, upload [`permissions.json`](permissions.json) on the permissions page of `Shuttle.Portal` while working in the system tenant.  Permissions that have already been registered are left unchanged.
+
+A user that manages schedules in `Shuttle.Portal` requires both `view` and `manage`.
 
 Plus a `GET /v1/server/configuration` endpoint reporting the assembly version.
 

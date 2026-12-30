@@ -66,7 +66,7 @@ internal class Program
 
                         if (string.IsNullOrWhiteSpace(options.ConnectionString))
                         {
-                            options.ConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
+                            options.ConnectionString = configuration.GetConnectionString("Subscription") ?? throw new ApplicationException("Missing connection string 'Subscription'.");
                         }
                     })
                     .Services
