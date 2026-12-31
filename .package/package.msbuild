@@ -10,15 +10,11 @@
         <BundleName>shuttle-hopper-scheduling-efbundle</BundleName>
         <!-- Only required to create the context while bundling: without it the user secrets would be read. -->
         <BundleArguments>-- --connection &quot;Server=.;Database=Scheduling&quot;</BundleArguments>
-        <TransportVersion>24.0.0-rc.1</TransportVersion>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="$(ServerProject)" />
         <ProjectReference Include="$(RepositoryRoot)/Shuttle.Hopper.Scheduling.WebApi/Shuttle.Hopper.Scheduling.WebApi.csproj" />
-        <!-- The transports included in the server image; see the README to use any other transport. -->
-        <Transport Include="Shuttle.Hopper.AzureStorageQueues" />
-        <Transport Include="Shuttle.Hopper.RabbitMQ" />
         <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-server">
             <Name>shuttle/scheduling-server</Name>
         </DockerFile>
@@ -58,10 +54,6 @@
         </ItemGroup>
 
         <Delete Files="@(AppSettingsFiles)" />
-
-        <!-- The web API does not send messages, so only the server requires transports. -->
-        <Exec
-            Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/get-transport.ps1&quot; -Package @(Transport, ',') -Version $(TransportVersion) -Runtime $(LinuxRuntimeIdentifier) -OutputFolder &quot;$(DeploymentFolder)/Shuttle.Hopper.Scheduling.Server/transports&quot;" />
 
         <Exec
             Command="docker build -t %(DockerFile.Name):latest -t %(DockerFile.Name):$(Version) -f &quot;%(DockerFile.Identity)&quot; &quot;$(MSBuildProjectDirectory)&quot;" />
