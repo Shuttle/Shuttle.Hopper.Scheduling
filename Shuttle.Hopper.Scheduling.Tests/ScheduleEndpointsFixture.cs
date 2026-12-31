@@ -27,7 +27,7 @@ public class ScheduleEndpointsFixture
             .OfType<RouteEndpoint>()
             .ToDictionary(
                 endpoint => $"{endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Single()} {endpoint.RoutePattern.RawText!.Replace("/v{version:apiVersion}", string.Empty)}",
-                endpoint => endpoint.Metadata.GetMetadata<AccessSystemPermissionRequirement>()?.Permission);
+                endpoint => endpoint.Metadata.GetMetadata<AccessSystemPermissionRequirement>()?.Permissions.Single());
 
         Assert.That(permissions, Is.EquivalentTo(new Dictionary<string, string?>
         {

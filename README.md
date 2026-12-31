@@ -126,11 +126,11 @@ The server only sends messages, so it does not require an inbox.
 
 ### Transports
 
-The server does not reference any Hopper transport. Transports are loaded when it starts, using [Shuttle.Hopper.Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md), so any transport that supports it may be used. Each transport requires its binaries and a settings file, whose names are case-sensitive on Linux:
+The server does not reference any Hopper transport. Transports are loaded when it starts, using [Shuttle.Plugins](https://github.com/Shuttle/Shuttle.PlugIns), so any transport that supports it may be used. Each transport requires its binaries and a settings file, whose names are case-sensitive on Linux:
 
 | Location | Contents |
 |---|---|
-| `{TRANSPORTS_FOLDER}/{transport}` | The binaries of the transport. The `TRANSPORTS_FOLDER` environment variable is optional and defaults to the `transports` folder of the application. |
+| `{PLUGINS_FOLDER}/Shuttle.Hopper.{transport}` | The binaries of the transport. The `PLUGINS_FOLDER` environment variable is optional and defaults to the `plugins` folder of the application. |
 | `{CONFIGURATION_FOLDER}/Shuttle.Hopper.{transport}.settings.json` | The settings of the transport, next to `appsettings.json`. A transport is only loaded when this file exists, and at least one is required. |
 
 The server requires a transport for the scheme of every `InboxWorkQueueUri` and subscriber. The host of the URI selects the child key of `Options`; for example, `azuresq://azure/{queue}` uses the following `Shuttle.Hopper.AzureStorageQueues.settings.json`:
@@ -153,10 +153,10 @@ A notification that is published while there are no subscribers is not delivered
 
 ### Development
 
-The launch profile uses the `transports` folder in the root of the repository, which is not under source control. The Azure Storage Queues transport is active by default, and has to be downloaded before the server is run, and again when its version changes:
+The launch profile uses the `plugins` folder in the root of the repository, which is not under source control. The Azure Storage Queues transport is active by default, and has to be downloaded before the server is run, and again when its version changes:
 
 ```powershell
-./.package/get-transport.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
+./.package/get-plugin.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
 ```
 
 The `Scheduling` connection string is specified in the user secrets of the server and the web API, and the `Subscription` connection string in those of the server.
@@ -222,20 +222,20 @@ The images do not contain any settings, nor any transport. Mount a folder that c
 
 ### Adding a transport
 
-Only the server requires a transport, since the web API does not send messages. Each transport is available as an image that contains only its binaries, such as `shuttle/hopper-transport-azurestoragequeues`; see [Transport images](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md#transport-images) for all of them. The tag is the version of `Shuttle.Hopper`, and has to have the same major version as that used by Shuttle.Hopper.Scheduling, which is `24` for Shuttle.Hopper.Scheduling `1.0.0`.
+Only the server requires a transport, since the web API does not send messages. Each transport is available as an image that contains only its binaries, such as `shuttle/hopper-transport-azurestoragequeues`; see [Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/README.md#plugins) for all of them. The tag is the version of `Shuttle.Hopper`, and has to have the same major version as that used by Shuttle.Hopper.Scheduling, which is `24` for Shuttle.Hopper.Scheduling `1.0.0`.
 
 #### Docker
 
 Copy the transport to a volume:
 
 ```powershell
-docker run --rm -v scheduling-transports:/transports shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1
+docker run --rm -v scheduling-plugins:/target shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1
 ```
 
 Then specify the volume, and the settings file of the transport, for the server:
 
 ```powershell
-docker run -d --name scheduling-server -e "CONFIGURATION_FOLDER=/configuration" -e "TRANSPORTS_FOLDER=/transports" -v "scheduling-transports:/transports:ro" -v "{folder}/server-appsettings.json:/configuration/appsettings.json:ro" -v "{folder}/Shuttle.Hopper.AzureStorageQueues.settings.json:/configuration/Shuttle.Hopper.AzureStorageQueues.settings.json:ro" shuttle/scheduling-server:{version}
+docker run -d --name scheduling-server -e "CONFIGURATION_FOLDER=/configuration" -e "PLUGINS_FOLDER=/plugins" -v "scheduling-plugins:/plugins:ro" -v "{folder}/server-appsettings.json:/configuration/appsettings.json:ro" -v "{folder}/Shuttle.Hopper.AzureStorageQueues.settings.json:/configuration/Shuttle.Hopper.AzureStorageQueues.settings.json:ro" shuttle/scheduling-server:{version}
 ```
 
 More than one transport may be copied to the same volume. Run the transport image again, and restart the container, to use another version of the transport.
@@ -251,7 +251,7 @@ template: {
       name: 'transport'
       image: transportImage
       volumeMounts: [
-        { volumeName: 'transports', mountPath: '/transports' }
+        { volumeName: 'plugins', mountPath: '/target' }
       ]
     }
   ]
@@ -261,16 +261,16 @@ template: {
       image: schedulingServerImage
       env: [
         { name: 'CONFIGURATION_FOLDER', value: '/configuration' }
-        { name: 'TRANSPORTS_FOLDER', value: '/transports' }
+        { name: 'PLUGINS_FOLDER', value: '/plugins' }
       ]
       volumeMounts: [
-        { volumeName: 'transports', mountPath: '/transports' }
+        { volumeName: 'plugins', mountPath: '/plugins' }
         { volumeName: 'configuration', mountPath: '/configuration' }
       ]
     }
   ]
   volumes: [
-    { name: 'transports', storageType: 'EmptyDir' }
+    { name: 'plugins', storageType: 'EmptyDir' }
     {
       name: 'configuration'
       storageType: 'Secret'
@@ -285,20 +285,20 @@ template: {
 
 #### Custom image
 
-The transport may also be included in an image that is based on that of the server, in which case `TRANSPORTS_FOLDER` is not required:
+The transport may also be included in an image that is based on that of the server, in which case `PLUGINS_FOLDER` is not required:
 
 ```dockerfile
 FROM shuttle/scheduling-server:{version}
 
-COPY --from=shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1 /plugins/ /opt/shuttle.hopper.scheduling.server/transports/
+COPY --from=shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1 /plugins/ /opt/shuttle.hopper.scheduling.server/plugins/
 ```
 
 #### Other transports
 
-A transport that does not have an image is downloaded using the [`get-transport.ps1`](.package/get-transport.ps1) script, which requires PowerShell, the .NET SDK and access to the NuGet sources. The folder that it creates may be mounted, or copied to a custom image:
+A transport that does not have an image is downloaded using the [`get-plugin.ps1`](.package/get-plugin.ps1) script, which requires PowerShell, the .NET SDK and access to the NuGet sources. The folder that it creates may be mounted, or copied to a custom image:
 
 ```powershell
-./.package/get-transport.ps1 -Package {package} -Version {version} -Runtime linux-x64
+./.package/get-plugin.ps1 -Package {package} -Version {version} -Runtime linux-x64
 ```
 
 ### Building the images

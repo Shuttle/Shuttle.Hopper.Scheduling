@@ -2,9 +2,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Shuttle.Hopper.Plugins;
 using Shuttle.Hopper.Scheduling.SqlServer;
 using Shuttle.Hopper.SqlServer.Subscription;
+using Shuttle.Plugins;
 
 namespace Shuttle.Hopper.Scheduling.Server;
 
@@ -51,14 +51,14 @@ internal class Program
                         options.ConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
                     })
                     .Services
+                    .AddPlugins(configuration, options =>
+                    {
+                        options.PluginFolder = Environment.GetEnvironmentVariable("PLUGINS_FOLDER") ?? options.PluginFolder;
+                        options.SettingsFolder = configurationFolder;
+                    })
                     .AddHopper(options =>
                     {
                         configuration.GetSection(HopperOptions.SectionName).Bind(options);
-                    })
-                    .UseTransportPlugins(configuration, options =>
-                    {
-                        options.PluginFolder = Environment.GetEnvironmentVariable("TRANSPORTS_FOLDER") ?? TransportPluginOptions.DefaultFolder;
-                        options.SettingsFolder = configurationFolder;
                     })
                     .UseSqlServerSubscription(options =>
                     {

@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
-    <PackageReference Include="Shuttle.Hopper.Plugins" Version="24.0.0-rc.1" />
+    <PackageReference Include="Shuttle.Plugins" Version="1.0.0-rc.1" />
     <PackageReference Include="Shuttle.Hopper.SqlServer.Subscription" Version="24.0.0-rc.1" />
   </ItemGroup>
 

@@ -4,7 +4,7 @@
       "commandName": "Project",
       "environmentVariables": {
         "CONFIGURATION_FOLDER": ".",
-        "TRANSPORTS_FOLDER": "../../../../transports"
+        "PLUGINS_FOLDER": "../../../../plugins"
       }
     }
   }
