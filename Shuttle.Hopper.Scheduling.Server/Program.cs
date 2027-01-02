@@ -2,8 +2,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Shuttle.Hopper.Scheduling.SqlServer;
-using Shuttle.Hopper.SqlServer.Subscription;
 using Shuttle.Plugins;
 
 namespace Shuttle.Hopper.Scheduling.Server;
@@ -28,7 +26,7 @@ internal class Program
             throw new ApplicationException($"File '{appsettingsPath}' cannot be accessed/found.");
         }
 
-        await Host.CreateDefaultBuilder()
+        var host = Host.CreateDefaultBuilder()
             .ConfigureServices(services =>
             {
                 var configuration = new ConfigurationBuilder()
@@ -43,14 +41,6 @@ internal class Program
                     {
                         loggingBuilder.AddConsole();
                     })
-                    .AddScheduling()
-                    .UseSqlServer(options =>
-                    {
-                        configuration.GetSection(SchedulingSqlServerOptions.SectionName).Bind(options);
-
-                        options.ConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
-                    })
-                    .Services
                     .AddPlugins(configuration, options =>
                     {
                         options.PluginFolder = Environment.GetEnvironmentVariable("PLUGINS_FOLDER") ?? options.PluginFolder;
@@ -60,19 +50,16 @@ internal class Program
                     {
                         configuration.GetSection(HopperOptions.SectionName).Bind(options);
                     })
-                    .UseSqlServerSubscription(options =>
-                    {
-                        configuration.GetSection(SqlServerSubscriptionOptions.SectionName).Bind(options);
-
-                        if (string.IsNullOrWhiteSpace(options.ConnectionString))
-                        {
-                            options.ConnectionString = configuration.GetConnectionString("Subscription") ?? throw new ApplicationException("Missing connection string 'Subscription'.");
-                        }
-                    })
                     .Services
                     .AddHostedService<Scheduler>();
             })
-            .Build()
-            .RunAsync();
+            .Build();
+
+        if (!host.Services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IScheduleRepository)))
+        {
+            throw new ApplicationException($"No plugin has registered an implementation of '{nameof(IScheduleRepository)}'.");
+        }
+
+        await host.RunAsync();
     }
 }

@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     <UserSecretsId>5bf1227f-1f93-48ba-b0ca-1751e7439df1</UserSecretsId>
   </PropertyGroup>
@@ -13,9 +10,9 @@
     <PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
     <PackageReference Include="Asp.Versioning.OpenApi" Version="10.2.3" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageReference Include="Shuttle.Access.AspNetCore" Version="13.0.0-rc.4" />
+    <PackageReference Include="Shuttle.Plugins" Version="1.0.0-rc.1" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
@@ -25,15 +22,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Shuttle.Hopper.Scheduling.SqlServer\Shuttle.Hopper.Scheduling.SqlServer.csproj" />
     <ProjectReference Include="..\Shuttle.Hopper.Scheduling.WebApi.Contracts\Shuttle.Hopper.Scheduling.WebApi.Contracts.csproj" />
     <ProjectReference Include="..\Shuttle.Hopper.Scheduling\Shuttle.Hopper.Scheduling.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="appsettings.json">
+    <Content Update="appsettings.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
+    </Content>
+    <Content Update="Shuttle.Hopper.*.settings*.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

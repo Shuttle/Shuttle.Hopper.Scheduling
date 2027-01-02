@@ -2,6 +2,7 @@
   <Folder Name="/.package/">
     <File Path=".package/docker-push.ps1" />
     <File Path=".package/dockerfile-linux-sqlserver-demo" />
+    <File Path=".package/dockerfile-plugin-sqlserver" />
     <File Path=".package/dockerfile-server" />
     <File Path=".package/dockerfile-webapi" />
     <File Path=".package/get-plugin.ps1" />
@@ -10,15 +11,18 @@
   <Folder Name="/Solution Items/">
     <File Path=".config/dotnet-tools.json" />
     <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
     <File Path="LICENSE" />
+    <File Path="packager.json" />
     <File Path="permissions.json" />
     <File Path="README.md" />
   </Folder>
-  <Project Path="Shuttle.Hopper.Scheduling.SqlServer/Shuttle.Hopper.Scheduling.SqlServer.csproj" />
   <Project Path="Shuttle.Hopper.Scheduling.Messages/Shuttle.Hopper.Scheduling.Messages.csproj" />
+  <Project Path="Shuttle.Hopper.Scheduling.RestClient/Shuttle.Hopper.Scheduling.RestClient.csproj" />
   <Project Path="Shuttle.Hopper.Scheduling.Server/Shuttle.Hopper.Scheduling.Server.csproj" />
+  <Project Path="Shuttle.Hopper.Scheduling.SqlServer/Shuttle.Hopper.Scheduling.SqlServer.csproj" />
   <Project Path="Shuttle.Hopper.Scheduling.Tests/Shuttle.Hopper.Scheduling.Tests.csproj" />
-  <Project Path="Shuttle.Hopper.Scheduling.WebApi/Shuttle.Hopper.Scheduling.WebApi.csproj" />
   <Project Path="Shuttle.Hopper.Scheduling.WebApi.Contracts/Shuttle.Hopper.Scheduling.WebApi.Contracts.csproj" />
+  <Project Path="Shuttle.Hopper.Scheduling.WebApi/Shuttle.Hopper.Scheduling.WebApi.csproj" />
   <Project Path="Shuttle.Hopper.Scheduling/Shuttle.Hopper.Scheduling.csproj" />
 </Solution>

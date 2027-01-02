@@ -2,6 +2,7 @@
 $containers = @(
     "shuttle/scheduling-server",
     "shuttle/scheduling-webapi",
+    "shuttle/scheduling-plugin-sqlserver",
     "shuttle/scheduling-sqlserver-linux"
 )
 

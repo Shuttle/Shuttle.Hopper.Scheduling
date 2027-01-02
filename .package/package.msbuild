@@ -15,11 +15,15 @@
     <ItemGroup>
         <ProjectReference Include="$(ServerProject)" />
         <ProjectReference Include="$(RepositoryRoot)/Shuttle.Hopper.Scheduling.WebApi/Shuttle.Hopper.Scheduling.WebApi.csproj" />
+        <ProjectReference Include="$(SqlServerProject)" />
         <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-server">
             <Name>shuttle/scheduling-server</Name>
         </DockerFile>
         <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-webapi">
             <Name>shuttle/scheduling-webapi</Name>
+        </DockerFile>
+        <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-plugin-sqlserver">
+            <Name>shuttle/scheduling-plugin-sqlserver</Name>
         </DockerFile>
         <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-linux-sqlserver-demo">
             <Name>shuttle/scheduling-sqlserver-linux</Name>

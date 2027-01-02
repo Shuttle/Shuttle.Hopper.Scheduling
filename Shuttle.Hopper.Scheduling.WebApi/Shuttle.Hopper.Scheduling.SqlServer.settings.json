@@ -1,0 +1,11 @@
+{
+  "Options": {
+    "ConnectionStringName": "Scheduling",
+    "Schema": "scheduling",
+    "CommandTimeout": "00:01:00",
+    "Subscription": {
+      "ConnectionStringName": "Subscription",
+      "Schema": "dbo"
+    }
+  }
+}

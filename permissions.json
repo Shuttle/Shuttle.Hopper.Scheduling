@@ -13,5 +13,15 @@
     "name": "scheduling://schedules/view",
     "description": "Scheduling: search for, and look up, schedules",
     "status": 1
+  },
+  {
+    "name": "scheduling://subscriptions/manage",
+    "description": "Scheduling: add and remove subscriptions",
+    "status": 1
+  },
+  {
+    "name": "scheduling://subscriptions/view",
+    "description": "Scheduling: search for subscriptions",
+    "status": 1
   }
 ]

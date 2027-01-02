@@ -29,5 +29,20 @@ public static class SchedulingBuilderExtensions
 
             return schedulingBuilder;
         }
+
+        /// <summary>
+        ///     Registers the `ISubscriptionRepository` that manages the store used by `Shuttle.Hopper.SqlServer.Subscription`.
+        /// </summary>
+        public SchedulingBuilder UseSqlServerSubscription(Action<SubscriptionSqlServerOptions> configureOptions)
+        {
+            ArgumentNullException.ThrowIfNull(schedulingBuilder);
+
+            schedulingBuilder.Services.AddOptions<SubscriptionSqlServerOptions>().Configure(configureOptions);
+            schedulingBuilder.Services.AddSingleton<IValidateOptions<SubscriptionSqlServerOptions>, SubscriptionSqlServerOptionsValidator>();
+
+            schedulingBuilder.Services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+
+            return schedulingBuilder;
+        }
     }
 }

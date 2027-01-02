@@ -2,20 +2,17 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <UserSecretsId>8d5f6c4e-f5cf-4407-8ca8-337b69913faf</UserSecretsId>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Shuttle.Hopper" Version="24.0.0-rc.1" />
     <PackageReference Include="Shuttle.Plugins" Version="1.0.0-rc.1" />
-    <PackageReference Include="Shuttle.Hopper.SqlServer.Subscription" Version="24.0.0-rc.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Shuttle.Hopper.Scheduling.SqlServer\Shuttle.Hopper.Scheduling.SqlServer.csproj" />
     <ProjectReference Include="..\Shuttle.Hopper.Scheduling.Messages\Shuttle.Hopper.Scheduling.Messages.csproj" />
     <ProjectReference Include="..\Shuttle.Hopper.Scheduling\Shuttle.Hopper.Scheduling.csproj" />
   </ItemGroup>

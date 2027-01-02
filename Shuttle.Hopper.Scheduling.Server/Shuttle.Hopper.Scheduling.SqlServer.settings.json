@@ -1,0 +1,7 @@
+{
+  "Options": {
+    "ConnectionStringName": "Scheduling",
+    "Schema": "scheduling",
+    "CommandTimeout": "00:01:00"
+  }
+}

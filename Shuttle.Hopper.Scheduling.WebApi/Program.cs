@@ -1,10 +1,8 @@
-using System.Data.Common;
 using Asp.Versioning;
-using Microsoft.Data.SqlClient;
 using Scalar.AspNetCore;
 using Serilog;
 using Shuttle.Access.AspNetCore;
-using Shuttle.Hopper.Scheduling.SqlServer;
+using Shuttle.Plugins;
 
 namespace Shuttle.Hopper.Scheduling.WebApi;
 
@@ -12,8 +10,6 @@ public class Program
 {
     public static async Task Main(string[] args)
     {
-        DbProviderFactories.RegisterFactory("Microsoft.Data.SqlClient", SqlClientFactory.Instance);
-
         Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
 
         var configurationFolder = Environment.GetEnvironmentVariable("CONFIGURATION_FOLDER");
@@ -37,8 +33,6 @@ public class Program
             .AddJsonFile(appsettingsPath)
             .AddUserSecrets<Program>(true)
             .AddEnvironmentVariables();
-
-        var schedulingConnectionString = configuration.GetConnectionString("Scheduling") ?? throw new ApplicationException("Missing connection string 'Scheduling'.");
 
         Log.Logger = new LoggerConfiguration()
             .ReadFrom.Configuration(configuration)
@@ -78,14 +72,11 @@ public class Program
                 configuration.GetSection(AccessAuthorizationOptions.SectionName).Bind(options);
             })
             .Services
-            .AddScheduling()
-            .UseSqlServer(options =>
+            .AddPlugins(configuration, options =>
             {
-                configuration.GetSection(SchedulingSqlServerOptions.SectionName).Bind(options);
-
-                options.ConnectionString = schedulingConnectionString;
+                options.PluginFolder = Environment.GetEnvironmentVariable("PLUGINS_FOLDER") ?? options.PluginFolder;
+                options.SettingsFolder = configurationFolder;
             })
-            .Services
             .AddCors(options =>
             {
                 options.AddPolicy("AllowAll", builder =>
@@ -98,6 +89,14 @@ public class Program
             });
 
         var app = webApplicationBuilder.Build();
+
+        foreach (var type in new[] { typeof(IScheduleRepository), typeof(ISubscriptionRepository) })
+        {
+            if (!app.Services.GetRequiredService<IServiceProviderIsService>().IsService(type))
+            {
+                throw new ApplicationException($"No plugin has registered an implementation of '{type.Name}'.");
+            }
+        }
 
         var versionSet = app.NewApiVersionSet()
             .HasApiVersion(apiVersion1)
@@ -119,6 +118,7 @@ public class Program
 
         app
             .MapScheduleEndpoints(versionSet)
+            .MapSubscriptionEndpoints(versionSet)
             .MapServerEndpoints(versionSet);
 
         await app.RunAsync();
